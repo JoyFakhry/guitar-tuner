@@ -45,7 +45,7 @@ select{flex:1;min-width:0;height:46px;border-radius:12px;border:1px solid var(--
 .strings button.locked span{color:#fff;opacity:.85}
 .strings button.ok{border-color:var(--good)}
 .foot{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.toggle{height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:15px;cursor:pointer}
+.toggle{height:42px;padding:0 14px;white-space:nowrap;flex:none;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:15px;cursor:pointer}
 .toggle[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 .hint{font-size:12px;color:var(--muted)}
 </style>
@@ -72,7 +72,7 @@ select{flex:1;min-width:0;height:46px;border-radius:12px;border:1px solid var(--
       <text x="270" y="168" font-size="11" fill="var(--muted)" text-anchor="middle">+50</text>
     </svg>
     <div class="readout">
-      <div class="note" id="note">—</div>
+      <div class="note" id="note">&nbsp;</div>
       <div class="sub" id="sub">Tap Start Mic, then pluck a string</div>
       <div class="cue" id="cue"></div>
     </div>
@@ -242,7 +242,7 @@ function setNeedle(c){
  c=Math.max(-50,Math.min(50,c));
  needle.setAttribute("transform","rotate("+(c/50*80).toFixed(2)+" 150 150)");
 }
-function resetDisplay(){noteEl.innerHTML="—";subEl.textContent=micOn?"Pluck a string":"Tap Start Mic, then pluck a string";cueEl.textContent="";cueEl.className="cue";setNeedle(0);haveDisp=false;lastFreq=0;paintStrings(-1)}
+function resetDisplay(){noteEl.innerHTML="&nbsp;";subEl.textContent=micOn?"Pluck a string":"Tap Start Mic, then pluck a string";cueEl.textContent="";cueEl.className="cue";setNeedle(0);haveDisp=false;lastFreq=0;paintStrings(-1)}
 
 function update(f){
  var t=TUNINGS[tuningIdx], idx;
