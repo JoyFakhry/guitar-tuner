@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Guitar Tuner</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#15181d;--muted:#6b7280;--line:#e3e6ea;--accent:#2563eb;--good:#16a34a;--warn:#f59e0b;--bad:#ef4444;--needle:#15181d}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b21;--fg:#eef0f3;--muted:#9aa3af;--line:#2a2f38;--accent:#60a5fa;--good:#22c55e;--warn:#fbbf24;--bad:#f87171;--needle:#eef0f3}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body{padding:max(12px,env(safe-area-inset-top)) 14px max(16px,env(safe-area-inset-bottom))}
+main{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+h1{font-size:18px;margin:4px 0 0;text-align:center;font-weight:700;letter-spacing:.2px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px}
+.row{display:flex;gap:8px;align-items:center}
+select,button{font:inherit;color:var(--fg)}
+select{flex:1;min-width:0;height:46px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 10px;font-size:16px}
+.seg{display:flex;border:1px solid var(--line);border-radius:12px;overflow:hidden;height:46px}
+.seg button{border:0;background:transparent;padding:0 12px;font-size:15px;min-width:50px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:#fff;font-weight:600}
+.gauge{width:100%;display:block}
+.readout{text-align:center;margin-top:-6px}
+.note{font-size:76px;font-weight:800;line-height:1;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+.note small{font-size:34px;font-weight:600;color:var(--muted);letter-spacing:0}
+.sub{color:var(--muted);font-size:15px;margin-top:6px;font-variant-numeric:tabular-nums;min-height:20px}
+.cue{font-size:24px;font-weight:700;margin-top:6px;min-height:30px}
+.cue.good{color:var(--good)}.cue.warn{color:var(--warn)}.cue.bad{color:var(--bad)}
+.level{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:12px}
+.level i{display:block;height:100%;width:0;background:var(--accent);transition:width .08s linear}
+.primary{width:100%;height:54px;border:0;border-radius:14px;background:var(--accent);color:#fff;font-size:18px;font-weight:700;cursor:pointer}
+.primary.on{background:transparent;color:var(--fg);border:1px solid var(--line)}
+.msg{font-size:14px;color:var(--muted);text-align:center;min-height:18px}
+.msg.err{color:var(--bad)}
+.strings{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.strings button{height:72px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;transition:transform .06s}
+.strings button:active{transform:scale(.95)}
+.strings button b{font-size:20px}
+.strings button span{font-size:12px;color:var(--muted)}
+.strings button.near{border-color:var(--accent)}
+.strings button.locked{background:var(--accent);border-color:var(--accent);color:#fff}
+.strings button.locked span{color:#fff;opacity:.85}
+.strings button.ok{border-color:var(--good)}
+.foot{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.toggle{height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:15px;cursor:pointer}
+.toggle[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.hint{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Guitar Tuner</h1>
+  <div class="row">
+    <select id="tuning" aria-label="Tuning"></select>
+    <div class="seg" role="group" aria-label="A4 calibration">
+      <button data-a4="432">432</button><button data-a4="440" aria-pressed="true">440</button><button data-a4="442">442</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <svg class="gauge" viewBox="0 0 300 170" aria-hidden="true">
+      <path id="arc" d="M30 150 A120 120 0 0 1 270 150" fill="none" stroke="var(--line)" stroke-width="10" stroke-linecap="round"/>
+      <path id="zone" fill="none" stroke="var(--good)" stroke-width="10" stroke-linecap="round" opacity=".85"/>
+      <g id="ticks" stroke="var(--muted)" stroke-width="1.5"></g>
+      <g id="needleG"><line id="needle" x1="150" y1="150" x2="150" y2="42" stroke="var(--needle)" stroke-width="3.5" stroke-linecap="round"/></g>
+      <circle cx="150" cy="150" r="7" fill="var(--needle)"/>
+      <text x="30" y="168" font-size="11" fill="var(--muted)" text-anchor="middle">-50</text>
+      <text x="150" y="22" font-size="11" fill="var(--muted)" text-anchor="middle">0</text>
+      <text x="270" y="168" font-size="11" fill="var(--muted)" text-anchor="middle">+50</text>
+    </svg>
+    <div class="readout">
+      <div class="note" id="note">—</div>
+      <div class="sub" id="sub">Tap Start Mic, then pluck a string</div>
+      <div class="cue" id="cue"></div>
+    </div>
+    <div class="level"><i id="level"></i></div>
+  </div>
+
+  <button class="primary" id="micBtn">Start Mic</button>
+  <div class="msg" id="msg"></div>
+
+  <div class="strings" id="strings"></div>
+  <div class="foot">
+    <span class="hint">Tap a string to hear it. Tap again to lock/unlock.</span>
+    <button class="toggle" id="sustain" aria-pressed="false">Sustain: Off</button>
+  </div>
+</main>
+<script>
+(function(){
+"use strict";
+var NAMES=["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+var FLAT={"C#":"Db","D#":"Eb","F#":"Gb","G#":"Ab","A#":"Bb"};
+var TUNINGS=[
+ {name:"Standard",notes:[40,45,50,55,59,64],flat:false},
+ {name:"Drop D",notes:[38,45,50,55,59,64],flat:false},
+ {name:"Half-Step Down",notes:[39,44,49,54,58,63],flat:true},
+ {name:"Open G",notes:[38,43,50,55,59,62],flat:false},
+ {name:"DADGAD",notes:[38,45,50,55,57,62],flat:false},
+ {name:"Open D",notes:[38,45,50,54,57,62],flat:false}
+];
+var tuningIdx=0, a4=440, locked=-1, sustain=false;
+try{var s=JSON.parse(localStorage.getItem("gt")||"{}");if(s.t>=0&&s.t<TUNINGS.length)tuningIdx=s.t;if([432,440,442].indexOf(s.a4)>=0)a4=s.a4;sustain=!!s.s;}catch(e){}
+function save(){try{localStorage.setItem("gt",JSON.stringify({t:tuningIdx,a4:a4,s:sustain}))}catch(e){}}
+
+var $=function(id){return document.getElementById(id)};
+var noteEl=$("note"),subEl=$("sub"),cueEl=$("cue"),needle=$("needle"),levelEl=$("level"),msgEl=$("msg"),micBtn=$("micBtn");
+
+function noteName(m,flat){var n=NAMES[((m%12)+12)%12];if(flat&&FLAT[n])n=FLAT[n];return n}
+function midiFreq(m){return a4*Math.pow(2,(m-69)/12)}
+function cents(f,ref){return 1200*Math.log2(f/ref)}
+
+// ---- UI build ----
+var tSel=$("tuning");
+TUNINGS.forEach(function(t,i){
+ var names=t.notes.map(function(m){return noteName(m,t.flat)}).join(" ");
+ var o=document.createElement("option");o.value=i;o.textContent=t.name+" ("+names+")";tSel.appendChild(o);
+});
+tSel.value=tuningIdx;
+tSel.onchange=function(){tuningIdx=+tSel.value;locked=-1;save();buildStrings();resetDisplay()};
+
+var a4btns=document.querySelectorAll(".seg button");
+function paintA4(){a4btns.forEach(function(b){b.setAttribute("aria-pressed",+b.dataset.a4===a4?"true":"false")})}
+a4btns.forEach(function(b){b.onclick=function(){a4=+b.dataset.a4;save();paintA4();buildStrings();if(lastFreq)update(lastFreq)}});
+paintA4();
+
+var susBtn=$("sustain");
+function paintSus(){susBtn.setAttribute("aria-pressed",sustain?"true":"false");susBtn.textContent="Sustain: "+(sustain?"On":"Off")}
+susBtn.onclick=function(){sustain=!sustain;save();paintSus()};paintSus();
+
+var strBtns=[];
+function buildStrings(){
+ var wrap=$("strings");wrap.innerHTML="";strBtns=[];
+ var t=TUNINGS[tuningIdx];
+ t.notes.forEach(function(m,i){
+  var b=document.createElement("button");
+  b.innerHTML="<b>"+noteName(m,t.flat)+"</b><span>"+(6-i)+"</span>";
+  b.setAttribute("aria-label","String "+(6-i)+" "+noteName(m,t.flat));
+  b.onclick=function(){
+   pluck(midiFreq(m), m);
+   locked = (locked===i)? -1 : i;
+   paintStrings(-1);
+   if(locked>=0){msgEl.className="msg";msgEl.textContent="Locked to string "+(6-i)+" ("+noteName(m,t.flat)+"). Tap again to unlock."}
+   else{msgEl.className="msg";msgEl.textContent=micOn?"":"Tap Start Mic to tune live."}
+   if(lastFreq)update(lastFreq);
+  };
+  wrap.appendChild(b);strBtns.push(b);
+ });
+ paintStrings(-1);
+}
+function paintStrings(near){
+ strBtns.forEach(function(b,i){b.className=(i===locked?"locked":(i===near?"near":""))+(i===near&&inTuneNow?" ok":"")});
+}
+buildStrings();
+
+// gauge ticks & green zone
+(function(){
+ var g=$("ticks"),cx=150,cy=150;
+ for(var c=-50;c<=50;c+=10){
+  var a=(c/50)*(Math.PI/2.25), inner=(c%50===0||c===0)?100:106;
+  var x1=cx+Math.sin(a)*inner,y1=cy-Math.cos(a)*inner,x2=cx+Math.sin(a)*114,y2=cy-Math.cos(a)*114;
+  var l=document.createElementNS("http://www.w3.org/2000/svg","line");
+  l.setAttribute("x1",x1);l.setAttribute("y1",y1);l.setAttribute("x2",x2);l.setAttribute("y2",y2);g.appendChild(l);
+ }
+ function pt(c,r){var a=(c/50)*(Math.PI/2.25);return (cx+Math.sin(a)*r)+" "+(cy-Math.cos(a)*r)}
+ $("zone").setAttribute("d","M"+pt(-4,120)+" A120 120 0 0 1 "+pt(4,120));
+})();
+
+// ---- Audio ----
+var ctx=null, stream=null, analyser=null, micOn=false, raf=0, lastFreq=0, inTuneNow=false;
+function ensureCtx(){
+ if(!ctx){var AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();}
+ if(ctx.state!=="running"){ctx.resume();}
+ // iOS unlock: play a silent buffer
+ try{var b=ctx.createBuffer(1,1,22050),s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);s.start(0);}catch(e){}
+ return ctx;
+}
+
+var voices=[];
+function pluck(freq, midi){
+ var c=ensureCtx(), now=c.currentTime;
+ voices.forEach(function(v){try{v.g.gain.cancelScheduledValues(now);v.g.gain.setTargetAtTime(0.0001,now,0.03)}catch(e){}});
+ voices=voices.filter(function(v){return now-v.t<4});
+ var dur=sustain?6:2.2;
+ var out=c.createGain(); out.gain.value=0.0001;
+ var lp=c.createBiquadFilter(); lp.type="lowpass"; lp.Q.value=0.7;
+ lp.frequency.setValueAtTime(Math.min(6000,freq*14),now);
+ lp.frequency.exponentialRampToValueAtTime(Math.max(300,freq*2.2),now+dur*0.8);
+ out.connect(lp); lp.connect(c.destination);
+ var partials=[1,0.55,0.35,0.22,0.14,0.09,0.06,0.04];
+ partials.forEach(function(amp,k){
+  var h=k+1; if(freq*h>c.sampleRate/2*0.9) return;
+  var o=c.createOscillator(); o.type=k===0?"triangle":"sine";
+  o.frequency.value=freq*h*(1+0.0004*h*h); // slight inharmonicity
+  var g=c.createGain(); g.gain.value=amp*Math.exp(-k*0.15);
+  o.connect(g); g.connect(out); o.start(now); o.stop(now+dur+0.3);
+ });
+ // pick noise
+ var nb=c.createBuffer(1,Math.floor(c.sampleRate*0.02),c.sampleRate),d=nb.getChannelData(0);
+ for(var i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+ var ns=c.createBufferSource();ns.buffer=nb;var ng=c.createGain();ng.gain.value=0.12;
+ var hp=c.createBiquadFilter();hp.type="bandpass";hp.frequency.value=Math.min(5000,freq*8);
+ ns.connect(hp);hp.connect(ng);ng.connect(out);ns.start(now);
+ out.gain.setValueAtTime(0.0001,now);
+ out.gain.exponentialRampToValueAtTime(0.5,now+0.006);
+ out.gain.exponentialRampToValueAtTime(sustain?0.02:0.0008,now+dur);
+ voices.push({g:out,t:now});
+}
+
+// ---- YIN pitch detection ----
+var BUF=4096, buf=new Float32Array(BUF), yin=new Float32Array(BUF/2);
+function detectPitch(x, sr){
+ var half=BUF>>1, tau, j;
+ var minTau=Math.max(2,Math.floor(sr/1100)), maxTau=Math.min(half-1,Math.ceil(sr/55));
+ yin[0]=1;
+ var running=0;
+ for(tau=1;tau<half;tau++){
+  var sum=0;
+  for(j=0;j<half;j++){var d=x[j]-x[j+tau];sum+=d*d;}
+  running+=sum;
+  yin[tau]= running>0 ? sum*tau/running : 1;
+ }
+ var th=0.12, best=-1;
+ for(tau=minTau;tau<=maxTau;tau++){
+  if(yin[tau]<th){ while(tau+1<=maxTau && yin[tau+1]<yin[tau]) tau++; best=tau; break; }
+ }
+ if(best<0){
+  var mn=1; for(tau=minTau;tau<=maxTau;tau++){if(yin[tau]<mn){mn=yin[tau];best=tau}}
+  if(mn>0.35) return 0;
+ }
+ var t0=best, s0=best>0?yin[best-1]:yin[best], s2=best+1<half?yin[best+1]:yin[best];
+ var denom=2*(2*yin[best]-s2-s0);
+ var better=best + (denom!==0 ? (s2-s0)/denom : 0);
+ return {f:sr/better, clarity:1-yin[best]};
+}
+
+// ---- display ----
+var dispCents=0, haveDisp=false, lastSeen=0, targetIdx=-1;
+function setNeedle(c){
+ c=Math.max(-50,Math.min(50,c));
+ needle.setAttribute("transform","rotate("+(c/50*80).toFixed(2)+" 150 150)");
+}
+function resetDisplay(){noteEl.innerHTML="—";subEl.textContent=micOn?"Pluck a string":"Tap Start Mic, then pluck a string";cueEl.textContent="";cueEl.className="cue";setNeedle(0);haveDisp=false;lastFreq=0;paintStrings(-1)}
+
+function update(f){
+ var t=TUNINGS[tuningIdx], idx;
+ if(locked>=0) idx=locked;
+ else{
+  var bestD=1e9; idx=0;
+  t.notes.forEach(function(m,i){var d=Math.abs(cents(f,midiFreq(m)));if(d<bestD){bestD=d;idx=i}});
+ }
+ targetIdx=idx;
+ var m=t.notes[idx], target=midiFreq(m), c=cents(f,target);
+ if(!haveDisp || Math.abs(c-dispCents)>35) dispCents=c; else dispCents=dispCents*0.65+c*0.35;
+ haveDisp=true;
+ var shown=Math.round(dispCents);
+ inTuneNow=Math.abs(dispCents)<=4;
+ setNeedle(dispCents);
+ needle.setAttribute("stroke", inTuneNow? "var(--good)":"var(--needle)");
+ var nm=noteName(m,t.flat);
+ noteEl.innerHTML=nm.replace("#","<small>♯</small>")+"<small>"+Math.floor(m/12)-1+"</small>";
+ subEl.textContent="String "+(6-idx)+(locked>=0?" (locked)":"")+"  ·  "+f.toFixed(1)+" Hz  ·  target "+target.toFixed(1)+" Hz  ·  "+(shown>0?"+":"")+shown+" cents";
+ if(inTuneNow){cueEl.textContent="In tune ✓";cueEl.className="cue good"}
+ else if(dispCents<0){cueEl.textContent="Tune up ↑";cueEl.className="cue "+(dispCents<-15?"bad":"warn")}
+ else{cueEl.textContent="Tune down ↓";cueEl.className="cue "+(dispCents>15?"bad":"warn")}
+ paintStrings(idx);
+}
+
+function loop(){
+ if(!micOn) return;
+ raf=requestAnimationFrame(loop);
+ analyser.getFloatTimeDomainData(buf);
+ var rms=0; for(var i=0;i<BUF;i++) rms+=buf[i]*buf[i]; rms=Math.sqrt(rms/BUF);
+ levelEl.style.width=Math.min(100,rms*600).toFixed(1)+"%";
+ var now=performance.now();
+ if(rms<0.006){ if(now-lastSeen>1500 && haveDisp) resetDisplay(); return; }
+ var r=detectPitch(buf, ctx.sampleRate);
+ if(r && r.f>=55 && r.f<=1100 && r.clarity>0.6){
+  lastSeen=now; lastFreq=r.f; update(r.f);
+ } else if(now-lastSeen>1500 && haveDisp) resetDisplay();
+}
+
+async function startMic(){
+ msgEl.className="msg"; msgEl.textContent="";
+ ensureCtx(); // must happen synchronously in the tap handler for iOS
+ if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+  msgEl.className="msg err"; msgEl.textContent="Microphone isn't available here. Open this page in Safari or Chrome over HTTPS."; return;
+ }
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+ }catch(e){
+  msgEl.className="msg err";
+  if(e && (e.name==="NotAllowedError"||e.name==="SecurityError")) msgEl.textContent="Microphone access was denied. Allow microphone access for this site in your browser settings, then tap Start Mic again.";
+  else if(e && e.name==="NotFoundError") msgEl.textContent="No microphone was found on this device.";
+  else msgEl.textContent="Couldn't start the microphone"+(e&&e.message?": "+e.message:"")+". Please try again.";
+  return;
+ }
+ if(ctx.state!=="running") await ctx.resume();
+ var src=ctx.createMediaStreamSource(stream);
+ var hp=ctx.createBiquadFilter(); hp.type="highpass"; hp.frequency.value=45;
+ analyser=ctx.createAnalyser(); analyser.fftSize=BUF;
+ src.connect(hp); hp.connect(analyser);
+ micOn=true; micBtn.textContent="Stop Mic"; micBtn.classList.add("on");
+ resetDisplay(); loop();
+}
+function stopMic(){
+ micOn=false; cancelAnimationFrame(raf);
+ if(stream){stream.getTracks().forEach(function(t){t.stop()});stream=null;}
+ micBtn.textContent="Start Mic"; micBtn.classList.remove("on");
+ levelEl.style.width="0"; resetDisplay();
+}
+micBtn.onclick=function(){ micOn? stopMic() : startMic(); };
+document.addEventListener("visibilitychange",function(){ if(document.hidden && micOn) stopMic(); });
+msgEl.textContent="Tap Start Mic to tune live.";
+})();
+</script>
+</body>
+</html>
